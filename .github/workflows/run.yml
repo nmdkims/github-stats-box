@@ -5,14 +5,18 @@ on:
         - cron: '0 */12 * * *'
     push:
         branches: master
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
     run:
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/setup-node@v1
+            - uses: actions/setup-node@v4
               with:
-                  node-version: 12
-            - run: npx github-stats-box
+                  node-version: 20
+            - run: npx --yes github-stats-box@1.0.0
               env:
                   GH_TOKEN: ${{ secrets.GH_TOKEN }} # Do not edit, defined in secrets
 
@@ -20,3 +24,14 @@ jobs:
                   GIST_ID: a292b36cc32cd60e3d5102526881ba5b # The ID portion from your gist url
                   ALL_COMMITS: true # If `true` it will count all commits, if `false` it will count your last year commits
                   K_FORMAT: false # If `true`, large numbers will be formatted with a "k", for example "1.5k"
+
+    # GitHub disables scheduled workflows after 60 days without repository activity.
+    # Re-enabling the workflow on every run resets that timer.
+    keepalive:
+        runs-on: ubuntu-latest
+        permissions:
+            actions: write
+        steps:
+            - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/run.yml/enable"
+              env:
+                  GH_TOKEN: ${{ github.token }}
